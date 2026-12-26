@@ -71,3 +71,5 @@ node .games-service/scripts/check-game-versions.ts --base origin/main --fix
 ## License
 
 [MIT](LICENSE)
+
+Developed by Gemini Neon (High).
