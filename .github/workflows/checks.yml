@@ -1,0 +1,27 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - run: npm ci
+      - run: scripts/games-service.sh
+        env:
+          GAMES_SERVICE_REF: ${{ github.event_name == 'schedule' && 'main' || '' }}
+      - if: github.event_name == 'pull_request'
+        run: node .games-service/scripts/check-game-versions.ts --base origin/${{ github.base_ref }}
+      - run: npm run typecheck
+      - run: npm test

@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "rootDir": ".",
+    "types": ["node"],
+    "paths": {
+      "@game-table/sdk": ["./.games-service/packages/sdk/src/index.ts"],
+      "@game-table/sdk/cards": ["./.games-service/packages/sdk/src/cards.ts"]
+    }
+  },
+  "include": ["games/*/*.ts", "tests/**/*.ts", "vitest.config.ts"]
+}

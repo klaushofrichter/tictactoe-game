@@ -1,0 +1,410 @@
+/* Tic-Tac-Toe board surface (1920x1080) */
+.ttt-root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ttt-wrap {
+  position: absolute;
+  inset: 0;
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+
+/* Themes: walnut (default), felt, slate */
+.ttt-root[data-theme="walnut"] {
+  --frame-bg: linear-gradient(145deg, #4b2d18, #2e1a0d);
+  --frame-rim: #704422;
+  --cell-bg: linear-gradient(155deg, #3c2414, #28160b);
+  --cell-hover: linear-gradient(155deg, #4c2f1b, #341d0f);
+  --grid-line: #c79a44;
+}
+
+.ttt-root[data-theme="felt"] {
+  --frame-bg: linear-gradient(145deg, #133930, #0a201b);
+  --frame-rim: #24574a;
+  --cell-bg: linear-gradient(155deg, #10322a, #0b231d);
+  --cell-hover: linear-gradient(155deg, #174338, #102e26);
+  --grid-line: #d6a94a;
+}
+
+.ttt-root[data-theme="slate"] {
+  --frame-bg: linear-gradient(145deg, #252c38, #141922);
+  --frame-rim: #3e4a5e;
+  --cell-bg: linear-gradient(155deg, #1e2530, #141922);
+  --cell-hover: linear-gradient(155deg, #283242, #1b222e);
+  --grid-line: #9ab0cc;
+}
+
+/* Central inlaid 3x3 board: centered with generous room for seat plates and corner buttons */
+.ttt-frame {
+  position: absolute;
+  left: 640px;
+  top: 220px;
+  width: 640px;
+  height: 640px;
+  padding: 26px;
+  border-radius: 28px;
+  background: var(--frame-bg);
+  box-shadow:
+    0 34px 80px rgba(0, 0, 0, 0.6),
+    inset 0 2px 2px rgba(255, 255, 255, 0.14),
+    0 0 0 4px var(--frame-rim),
+    0 0 0 8px rgba(214, 169, 74, 0.55);
+}
+
+/* Decorative brass corner accents */
+.ttt-corner {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border-color: var(--brass);
+  border-style: solid;
+  border-width: 0;
+  pointer-events: none;
+  opacity: 0.8;
+}
+.ttt-corner.tl { top: 10px; left: 10px; border-top-width: 4px; border-left-width: 4px; border-top-left-radius: 14px; }
+.ttt-corner.tr { top: 10px; right: 10px; border-top-width: 4px; border-right-width: 4px; border-top-right-radius: 14px; }
+.ttt-corner.bl { bottom: 10px; left: 10px; border-bottom-width: 4px; border-left-width: 4px; border-bottom-left-radius: 14px; }
+.ttt-corner.br { bottom: 10px; right: 10px; border-bottom-width: 4px; border-right-width: 4px; border-bottom-right-radius: 14px; }
+
+.ttt-grid {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  gap: 10px;
+  background: var(--grid-line);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.35);
+}
+
+.ttt-cell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--cell-bg);
+  color: var(--mark-color, var(--ink));
+  display: grid;
+  place-items: center;
+  touch-action: manipulation;
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.35);
+  transition: background-color 0.16s, box-shadow 0.18s;
+}
+
+.ttt-cell:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.ttt-cell.tappable {
+  cursor: pointer;
+}
+
+.ttt-cell.tappable:hover {
+  background: var(--cell-hover);
+  box-shadow: inset 0 0 0 3px rgba(214, 169, 74, 0.55), inset 0 3px 8px rgba(0, 0, 0, 0.28);
+}
+
+.ttt-cell.tappable:active {
+  transform: scale(0.97);
+}
+
+.ttt-cell.pending {
+  box-shadow: inset 0 0 0 4px var(--brass);
+}
+
+.ttt-cell.last-move {
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.25), inset 0 3px 8px rgba(0, 0, 0, 0.3);
+}
+
+.ttt-cell.win-cell {
+  background: color-mix(in srgb, var(--mark-color, #ffd23f) 24%, #1f160c);
+  box-shadow: inset 0 0 0 4px #ffd23f, 0 0 24px rgba(255, 210, 63, 0.35);
+}
+
+.ttt-coord {
+  position: absolute;
+  top: 9px;
+  left: 11px;
+  font: 600 15px var(--mono);
+  color: rgba(243, 238, 226, 0.26);
+  pointer-events: none;
+}
+
+.ttt-cell.filled .ttt-coord {
+  opacity: 0.18;
+}
+
+.ttt-glyph {
+  width: 78%;
+  height: 78%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.ttt-mark-svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45));
+}
+
+.ttt-mark-svg.fresh {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: ttt-pop 0.28s cubic-bezier(0.22, 1.28, 0.36, 1);
+  }
+}
+
+@keyframes ttt-pop {
+  0% { transform: scale(0.55); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Winning strike-through line over the 3x3 grid */
+.ttt-win-overlay {
+  position: absolute;
+  inset: 32px;
+  width: calc(100% - 64px);
+  height: calc(100% - 64px);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ttt-win-line {
+  stroke: #ffd23f;
+  stroke-width: 11;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 12px rgba(255, 210, 63, 0.85));
+}
+
+.ttt-win-line.draw {
+  stroke-dasharray: 450;
+  stroke-dashoffset: 0;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: ttt-strike 0.36s ease-out;
+  }
+}
+
+@keyframes ttt-strike {
+  from { stroke-dashoffset: 450; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* Left & right info columns */
+.ttt-side {
+  position: absolute;
+  top: 230px;
+  width: 470px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ttt-side.left {
+  left: 90px;
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+  min-height: 580px;
+}
+
+.ttt-side.right {
+  right: 90px;
+  min-height: 580px;
+  justify-content: center;
+}
+
+.ttt-round-pill {
+  font-size: 19px;
+  padding: 7px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(214, 169, 74, 0.45);
+  background: rgba(8, 22, 19, 0.65);
+}
+
+.ttt-emblem {
+  width: 148px;
+  height: 148px;
+  border-radius: 32px;
+  background: rgba(8, 22, 19, 0.78);
+  border: 2px solid var(--felt-line);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.ttt-draw-glyph {
+  font: 700 54px var(--display);
+  letter-spacing: 0.04em;
+}
+
+.ttt-turn {
+  font-size: 46px;
+  line-height: 1.12;
+  color: var(--ink);
+}
+
+.ttt-hint {
+  font-size: 24px;
+  color: var(--ink-soft);
+  max-width: 420px;
+  line-height: 1.35;
+}
+
+.ttt-clock {
+  font: 600 32px var(--mono);
+  color: var(--brass);
+  min-height: 40px;
+}
+
+.ttt-score-card,
+.ttt-log-card {
+  background: rgba(8, 22, 19, 0.78);
+  border: 1px solid var(--felt-line);
+  border-radius: 20px;
+  padding: 20px 24px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+}
+
+.ttt-score-head,
+.ttt-log-head {
+  font-size: 16px;
+  margin-bottom: 14px;
+}
+
+.ttt-scores {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ttt-score-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 2px solid transparent;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.ttt-score-row.active {
+  border-color: var(--pcolor);
+  background: color-mix(in srgb, var(--pcolor) 12%, transparent);
+}
+
+.ttt-s-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--pcolor) 18%, rgba(0, 0, 0, 0.35));
+  color: var(--pcolor);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ttt-s-name {
+  flex: 1;
+  font: 600 24px var(--display);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ttt-s-val {
+  font: 700 26px var(--mono);
+  color: var(--pcolor);
+}
+
+.ttt-s-tag {
+  font: 800 26px var(--text);
+  color: var(--pcolor);
+}
+
+.ttt-draws {
+  margin-top: 10px;
+  text-align: right;
+  font-size: 18px;
+  color: var(--ink-soft);
+}
+
+.ttt-next-btn {
+  width: 100%;
+  font-size: 24px;
+  padding: 16px 24px;
+}
+
+.ttt-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 170px;
+}
+
+.ttt-log-empty {
+  color: var(--ink-faint);
+  font-size: 20px;
+}
+
+.ttt-log-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  color: var(--ink-soft);
+}
+
+.ttt-log-line.meta {
+  color: var(--brass);
+  font-weight: 600;
+}
+
+.ttt-log-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.ttt-log-mark {
+  font: 800 18px var(--text);
+  color: var(--ink);
+  width: 18px;
+  text-align: center;
+}
+
+/* Official Winner badge on seat plate (Developer Guide section 9) */
+.ttt-winner-badge {
+  position: absolute;
+  top: -18px;
+  right: 22px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px 2px;
+  border-radius: 10px 10px 4px 4px;
+  background: #ffd23f;
+  color: #1b1407;
+  font: 700 13px system-ui, sans-serif;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.ttt-winner-badge svg {
+  width: 15px;
+  height: 15px;
+}

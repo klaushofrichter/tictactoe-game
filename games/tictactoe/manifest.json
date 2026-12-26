@@ -1,0 +1,87 @@
+{
+  "id": "tictactoe",
+  "name": "Tic-Tac-Toe",
+  "version": "2026.12.26.1",
+  "sdk": "^0.1",
+  "description": "Claim three squares in a row on a 3×3 board. Tap squares right on the table for {rounds} round(s), against a friend or an AI.",
+  "players": [2],
+  "turnModel": "sequential",
+  "seatLayouts": [2],
+  "edges": ["north", "south"],
+  "localSeat": "south",
+  "dynamicPlayers": false,
+  "saveGame": false,
+  "settings": [
+    {
+      "key": "rounds",
+      "type": "int",
+      "min": 1,
+      "max": 9,
+      "step": 1,
+      "default": 1,
+      "label": "Rounds to play"
+    },
+    {
+      "key": "firstMark",
+      "type": "enum",
+      "values": ["south", "north", "random"],
+      "default": "south",
+      "label": "X starts from",
+      "labels": {
+        "south": "South seat",
+        "north": "North seat",
+        "random": "Random"
+      }
+    },
+    {
+      "key": "turnSeconds",
+      "type": "int",
+      "min": 0,
+      "max": 120,
+      "step": 5,
+      "default": 0,
+      "label": "Seconds per turn (0 = no limit)"
+    }
+  ],
+  "ai": {
+    "supported": true,
+    "options": [
+      {
+        "key": "level",
+        "type": "enum",
+        "values": ["casual", "smart", "unbeatable"],
+        "default": "smart",
+        "label": "Strength",
+        "labels": {
+          "casual": "Casual",
+          "smart": "Smart",
+          "unbeatable": "Unbeatable"
+        },
+        "hints": {
+          "casual": "Plays freely and occasionally misses threats.",
+          "smart": "Wins when it can and blocks threats, with room to outplay it.",
+          "unbeatable": "Plays optimal Tic-Tac-Toe with full minimax."
+        }
+      }
+    ],
+    "timeoutSeconds": 20,
+    "worker": false
+  },
+  "simulation": {
+    "supported": true,
+    "headless": true
+  },
+  "remoteBoardControl": true,
+  "boardIntents": ["mark"],
+  "skipTimers": ["nextRound"],
+  "lobbyButton": "bottom-right",
+  "facing": "north-south",
+  "viewer": {
+    "columns": [
+      { "key": "round", "label": "Round" },
+      { "key": "mark", "label": "Mark" },
+      { "key": "square", "label": "Square" },
+      { "key": "score", "label": "Score" }
+    ]
+  }
+}
