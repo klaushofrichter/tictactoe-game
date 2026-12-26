@@ -66,6 +66,7 @@ node .games-service/scripts/check-game-versions.ts --base origin/main --fix
 | `games/tictactoe/assets/board.svg` | Board coordinate & winning-line diagram for rules |
 | `tests/` | Vitest suite: rules, AI, replay, real Table Host, and bundle validation |
 | `scripts/games-service.sh` | Links or clones `games-service` into `.games-service/` for local tests and CI |
+| `docs/guide-feedback.md` | Notes on unclear or missing details in the Game Table developer guide |
 
 ## License
 
