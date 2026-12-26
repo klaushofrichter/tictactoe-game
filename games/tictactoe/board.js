@@ -117,7 +117,6 @@ export function mount(root, ctx = {}) {
   let pendingCell = null;
   let renderedBoard = Array(9).fill("");
   let renderedWinKey = "";
-  const moveLog = [];
 
   // Idle tracking for board pacing (whenIdle)
   let idleTimer = null;
@@ -195,42 +194,26 @@ export function mount(root, ctx = {}) {
       box.dataset.theme = theme;
       wrap.style.transform = `rotate(${i.rotation ?? 0}deg)`;
 
-      // Handle events for sounds, log and pacing
+      // Handle events for sounds and pacing (move log comes from view.recentMoves so reloads stay accurate)
       let animMs = 0;
       const markedEvent = events.find((e) => e.name === "marked");
       const endedEvent = events.find((e) => e.name === "roundEnded");
-      const startedEvent = events.find((e) => e.name === "roundStarted");
 
-      if (startedEvent) {
-        renderedBoard = Array(9).fill("");
-        renderedWinKey = "";
-        moveLog.unshift({ text: `Round ${startedEvent.data.round} started`, meta: true });
-      }
       if (markedEvent) {
         const d = markedEvent.data;
-        const pName = v.players.find((p) => p.seat === d.seat)?.name ?? "?";
         playSound(i, `ttt-mark-${d.mark.toLowerCase()}`, placeSound(d.mark));
-        moveLog.unshift({
-          seat: d.seat,
-          mark: d.mark,
-          text: `${pName} → ${SQUARE_NAMES[d.cell]}${d.auto ? " (auto)" : ""}`,
-        });
         animMs = Math.max(animMs, 300);
       }
       if (endedEvent) {
         const d = endedEvent.data;
         if (d.winner !== null) {
-          const wName = v.players.find((p) => p.seat === d.winner)?.name ?? "?";
           playSound(i, "ttt-win", winSound);
-          moveLog.unshift({ text: `${wName} wins round ${d.round}!`, meta: true });
           animMs = Math.max(animMs, 450);
         } else {
           playSound(i, "ttt-draw", drawSound);
-          moveLog.unshift({ text: `Round ${d.round} is a draw.`, meta: true });
           animMs = Math.max(animMs, 350);
         }
       }
-      moveLog.length = Math.min(moveLog.length, 6);
       if (animMs > 0) holdForAnimation(animMs);
 
       // Update grid squares
@@ -368,14 +351,18 @@ export function mount(root, ctx = {}) {
       nextBtn.hidden = !(v.phase === "between" && i.boardControl && !!ctx.skipTimer);
       nextBtn.disabled = false;
 
+      const recentMoves = Array.isArray(v.recentMoves) ? v.recentMoves : [];
       box.querySelector(".ttt-log").innerHTML =
-        moveLog.length === 0
+        recentMoves.length === 0
           ? `<div class="ttt-log-empty">Tap any square to start</div>`
-          : moveLog
+          : recentMoves
               .map((entry) => {
-                if (entry.meta) return `<div class="ttt-log-line meta">${esc(entry.text)}</div>`;
-                const c = playerColor(i, entry.seat);
-                return `<div class="ttt-log-line"><span class="ttt-log-dot" style="background:${c}"></span><span class="ttt-log-mark">${entry.mark}</span> ${esc(entry.text)}</div>`;
+                if (entry.meta === "start") return `<div class="ttt-log-line meta">Round ${entry.round} started</div>`;
+                if (entry.meta === "win") return `<div class="ttt-log-line meta">${esc(entry.name ?? "?")} wins round ${entry.round}!</div>`;
+                if (entry.meta === "draw") return `<div class="ttt-log-line meta">Round ${entry.round} is a draw.</div>`;
+                const c = playerColor(i, entry.seat ?? 0);
+                const sq = typeof entry.cell === "number" ? SQUARE_NAMES[entry.cell] : "?";
+                return `<div class="ttt-log-line"><span class="ttt-log-dot" style="background:${c}"></span><span class="ttt-log-mark">${esc(entry.mark)}</span> ${esc(entry.name ?? "?")} → ${sq}${entry.auto ? " (auto)" : ""}</div>`;
               })
               .join("");
 

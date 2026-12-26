@@ -48,7 +48,7 @@ export function result(summary, { seat, color }) {
   } else if (winner !== null) {
     accent = color?.(winner) ?? "#ffd23f";
     headline = seat === winner ? "You win!" : `${esc(winnerName)} wins!`;
-    sub = seat === winner ? "Nicely played." : "Better luck next round.";
+    sub = seat === winner ? "Nicely played." : "Better luck next game.";
   }
 
   const colorForMark = (m) => {

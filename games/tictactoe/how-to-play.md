@@ -31,7 +31,7 @@ Claim three squares in a row — horizontally, vertically, or diagonally — on 
 
 ## Time limit
 
-If **Seconds per turn (0 = no limit)** is set above 0, a countdown runs during each turn. When time runs out, the table places a mark in an open square for you.
+If **Seconds per turn (0 = no limit)** is set above 0, a countdown runs during each turn. When time runs out, the table places a mark in a random open square for you.
 
 ## Settings
 

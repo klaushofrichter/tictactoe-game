@@ -40,7 +40,9 @@ describe("Tic-Tac-Toe rules", () => {
     expect(rt.summary!.text).toContain("Ann wins");
     expect(rt.summary!.highlights).toMatchObject({ winner: 0, winnerName: "Ann", isDraw: false, winLine: [0, 4, 8] });
     expect(rt.summary!.table?.columns[0]).toBe("Player");
+    // A 1-round game awards only genuinely notable achievements, not a pile of redundant trophies
     expect((rt.summary!.awards ?? []).length).toBeGreaterThan(0);
+    expect((rt.summary!.awards ?? []).length).toBeLessThanOrEqual(3);
     expect(replaysExactly(game, rt)).toBe(true);
   });
 
@@ -136,13 +138,40 @@ describe("Tic-Tac-Toe rules", () => {
     expect(rejectReason(rTaken)).toContain("already taken");
   });
 
-  it("auto-plays a legal move when turn timer expires and replays cleanly", () => {
+  it("auto-plays a random open square when turn timer expires (does not hand out winning moves) and replays cleanly", () => {
+    // Set up a board where X has an immediate winning square at cell 2 (0 and 1 already X);
+    // timing out across multiple seeds must pick varied open squares rather than always winning.
+    const chosen = new Set<number>();
+    for (let seed = 1; seed <= 20; seed++) {
+      const { rt, clock } = start(game, 2, { rounds: 1, firstMark: "south", turnSeconds: 10 }, seed);
+      rt.submit(0, { name: "mark", payload: { cell: 0 } }, "board");
+      rt.submit(1, { name: "mark", payload: { cell: 3 } }, "board");
+      rt.submit(0, { name: "mark", payload: { cell: 1 } }, "board");
+      rt.submit(1, { name: "mark", payload: { cell: 4 } }, "board");
+      clock.advance();
+      const lm = (rt.boardView() as any).lastMove;
+      chosen.add(lm.cell);
+    }
+    expect(chosen.size).toBeGreaterThan(2);
+
+    // A full game driven purely by turn timeouts finishes and replays identically
     const { rt, clock } = start(game, 2, { rounds: 1, firstMark: "south", turnSeconds: 10 }, 5);
     while (!rt.over) {
       clock.advance();
     }
     expect(rt.over).toBe(true);
     expect(replaysExactly(game, rt)).toBe(true);
+  });
+
+  it("keeps recentMoves in boardView so mid-game reloads show the real move list", () => {
+    const { rt } = start(game, 2, { rounds: 1, firstMark: "south" }, 1);
+    expect((rt.boardView() as any).recentMoves).toEqual([]);
+    rt.submit(0, { name: "mark", payload: { cell: 4 } }, "board");
+    rt.submit(1, { name: "mark", payload: { cell: 0 } }, "board");
+    const bv = rt.boardView() as any;
+    expect(bv.recentMoves).toHaveLength(2);
+    expect(bv.recentMoves[0]).toMatchObject({ seat: 1, mark: "O", cell: 0, name: "Ben" });
+    expect(bv.recentMoves[1]).toMatchObject({ seat: 0, mark: "X", cell: 4, name: "Ann" });
   });
 
   it("updates names cleanly on mid-game seat exchange and replays identically", () => {

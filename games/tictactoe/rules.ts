@@ -59,6 +59,15 @@ interface RoundRecord {
   line: number[] | null;
 }
 
+interface MoveLogEntry {
+  round: number;
+  seat?: number;
+  mark?: Mark;
+  cell?: number;
+  auto?: boolean;
+  meta?: string;
+}
+
 interface State {
   seats: [number, number];
   names: Record<number, string>;
@@ -77,6 +86,7 @@ interface State {
   scores: Record<number, number>;
   draws: number;
   history: RoundRecord[];
+  recentMoves: MoveLogEntry[];
   stats: Record<number, SeatStats>;
 }
 
@@ -220,6 +230,7 @@ function applyMark(state: State, seat: number, cell: number, ctx: GameContext, a
 
   const events: GameEvent[] = [{ name: "marked", data: { seat, cell, mark, round: state.round, ...(auto ? { auto: true } : {}) } }];
   const lastMove = { seat, cell, mark };
+  const moveEntry: MoveLogEntry = { round: state.round, seat, mark, cell, ...(auto ? { auto: true } : {}) };
 
   if (winLine || isBoardFull) {
     ctx.clearTimer("turn");
@@ -249,6 +260,11 @@ function applyMark(state: State, seat: number, cell: number, ctx: GameContext, a
       ...state.history,
       { round: state.round, winner: roundWinner, mark: winLine ? mark : null, moves: moveCount, line: winLine },
     ];
+    const endEntry: MoveLogEntry =
+      roundWinner !== null
+        ? { round: state.round, seat: roundWinner, meta: "win" }
+        : { round: state.round, meta: "draw" };
+    const recentMoves = [endEntry, moveEntry, ...state.recentMoves].slice(0, 6);
     events.push({ name: "roundEnded", data: { round: state.round, winner: roundWinner, mark: winLine ? mark : null, line: winLine } });
 
     const done = state.round >= state.rounds;
@@ -266,6 +282,7 @@ function applyMark(state: State, seat: number, cell: number, ctx: GameContext, a
         scores,
         draws,
         history,
+        recentMoves,
         stats,
         phase,
       },
@@ -275,12 +292,14 @@ function applyMark(state: State, seat: number, cell: number, ctx: GameContext, a
 
   const nextTurn = oppSeat;
   const stats = { ...state.stats, [seat]: nextSeatStats };
+  const recentMoves = [moveEntry, ...state.recentMoves].slice(0, 6);
   const nextState: State = {
     ...state,
     board,
     moveCount,
     turn: nextTurn,
     lastMove,
+    recentMoves,
     stats,
   };
   setTurnTimer(nextState, ctx);
@@ -295,17 +314,19 @@ function startNextRound(state: State, ctx: GameContext): { state: State; events:
   const nextX = prevX === s0 ? s1 : s0;
   const nextO = nextX === s0 ? s1 : s0;
   const marks: Record<number, Mark> = { [nextX]: "X", [nextO]: "O" };
+  const nextRound = state.round + 1;
   const next: State = {
     ...state,
     marks,
     board: emptyBoard(),
     turn: nextX,
     phase: "playing",
-    round: state.round + 1,
+    round: nextRound,
     winLine: null,
     roundWinner: null,
     lastMove: null,
     moveCount: 0,
+    recentMoves: [{ round: nextRound, meta: "start" }, ...state.recentMoves].slice(0, 6),
   };
   setTurnTimer(next, ctx);
   return {
@@ -378,13 +399,7 @@ function pickRandom<T>(items: readonly T[], randomInt: (min: number, max: number
   return items[randomInt(0, items.length - 1)];
 }
 
-function chooseAutoMove(board: readonly Cell[], mark: Mark, randomInt: (min: number, max: number) => number): number {
-  const opp: Mark = mark === "X" ? "O" : "X";
-  const wins = winningMovesFor(board, mark);
-  if (wins.length > 0) return pickRandom(wins, randomInt);
-  const blocks = winningMovesFor(board, opp);
-  if (blocks.length > 0) return pickRandom(blocks, randomInt);
-  if (board[4] === "") return 4;
+function chooseAutoMove(board: readonly Cell[], randomInt: (min: number, max: number) => number): number {
   return pickRandom(openCells(board), randomInt);
 }
 
@@ -486,6 +501,7 @@ export default defineGame<State>({
       scores: { [s0.seat]: 0, [s1.seat]: 0 },
       draws: 0,
       history: [],
+      recentMoves: [],
       stats: { [s0.seat]: emptyStats(), [s1.seat]: emptyStats() },
     };
     setTurnTimer(state, ctx);
@@ -513,7 +529,7 @@ export default defineGame<State>({
   onTimer(state, id, ctx) {
     if (id === "turn" && state.phase === "playing") {
       const seat = state.turn;
-      const cell = chooseAutoMove(state.board, state.marks[seat], ctx.randomInt);
+      const cell = chooseAutoMove(state.board, ctx.randomInt);
       return applyMark(state, seat, cell, ctx, true);
     }
     if (id === "nextRound" && state.phase === "between") {
@@ -580,6 +596,10 @@ export default defineGame<State>({
       over: state.phase === "over",
       lastMove: state.lastMove ? { ...state.lastMove } : null,
       players: buildPlayers(state),
+      recentMoves: state.recentMoves.map((m) => ({
+        ...m,
+        ...(m.seat !== undefined ? { name: state.names[m.seat] ?? "?" } : {}),
+      })),
       draws: state.draws,
       turnMs: state.turnMs,
     };
@@ -608,99 +628,50 @@ export default defineGame<State>({
     }
 
     const perSeat = (fn: (st: SeatStats) => number) => state.seats.map((s) => ({ seat: s, score: fn(state.stats[s]) }));
+    const mostAtLeast = (
+      award: Omit<GameAward, "seats" | "value">,
+      fn: (st: SeatStats) => number,
+      minScore: number,
+      value?: (best: number) => string,
+    ): GameAward | null => {
+      const scores = perSeat(fn);
+      const best = Math.max(...scores.map((s) => s.score));
+      return best >= minScore ? mostAward(award, scores, value) : null;
+    };
 
-    const fastestCandidates = state.seats
-      .filter((s) => state.stats[s].fastestWin !== null)
+    const swiftCandidates = state.seats
+      .filter((s) => state.stats[s].fastestWin !== null && (state.stats[s].fastestWin as number) <= 6)
       .map((s) => ({ seat: s, score: state.stats[s].fastestWin as number }));
 
-    const cleanSweepSeats = state.seats.filter((s) => state.stats[s].wins > 0 && state.stats[s].missedWins === 0);
-
     const rawAwards: (GameAward | null)[] = [
-      mostAward(
-        { id: "champion", icon: "🏆", title: "Three in a Row", blurb: "Won the most rounds." },
-        perSeat((st) => st.wins),
-        (n) => count(n, "win"),
-      ),
-      mostAward(
-        { id: "center-stage", icon: "🎯", title: "Center Stage", blurb: "Claimed the middle square most often." },
-        perSeat((st) => st.centerPlays),
-        (n) => count(n, "time"),
-      ),
-      mostAward(
-        { id: "corner-strategist", icon: "📐", title: "Corner Strategist", blurb: "Controlled the most corner squares." },
-        perSeat((st) => st.cornerPlays),
-        (n) => count(n, "corner"),
-      ),
-      mostAward(
-        { id: "edge-runner", icon: "🧭", title: "Edge Runner", blurb: "Played the most side squares." },
-        perSeat((st) => st.edgePlays),
-        (n) => count(n, "edge"),
-      ),
-      mostAward(
-        { id: "the-wall", icon: "🛡️", title: "The Wall", blurb: "Blocked the most winning threats." },
-        perSeat((st) => st.blocks),
-        (n) => count(n, "block"),
-      ),
-      mostAward(
-        { id: "double-threat", icon: "🔱", title: "Double Threat", blurb: "Created the most two-way forks." },
-        perSeat((st) => st.forks),
-        (n) => count(n, "fork"),
-      ),
-      mostAward(
-        { id: "diagonal-ace", icon: "⚡", title: "Diagonal Ace", blurb: "Won the most rounds on a diagonal." },
-        perSeat((st) => st.diagonalWins),
-        (n) => count(n, "diagonal win"),
-      ),
-      mostAward(
-        { id: "row-ruler", icon: "➖", title: "Row Ruler", blurb: "Completed the most horizontal lines." },
-        perSeat((st) => st.rowWins),
-        (n) => count(n, "row win"),
-      ),
-      mostAward(
-        { id: "column-commander", icon: "🏛️", title: "Column Commander", blurb: "Completed the most vertical lines." },
-        perSeat((st) => st.colWins),
-        (n) => count(n, "column win"),
-      ),
-      fastestCandidates.length >= 2
+      state.rounds > 1
+        ? mostAtLeast({ id: "champion", icon: "🏆", title: "Three in a Row", blurb: "Won the most rounds." }, (st) => st.wins, 1, (n) => count(n, "win"))
+        : null,
+      mostAtLeast({ id: "the-wall", icon: "🛡️", title: "The Wall", blurb: "Blocked the most winning threats." }, (st) => st.blocks, 2, (n) => count(n, "block")),
+      mostAtLeast({ id: "double-threat", icon: "🔱", title: "Double Threat", blurb: "Created the most two-way forks." }, (st) => st.forks, 1, (n) => count(n, "fork")),
+      mostAtLeast({ id: "against-the-odds", icon: "⭕", title: "Against the Odds", blurb: "Won moving second as O." }, (st) => st.oWins, 1, (n) => count(n, "O win")),
+      swiftCandidates.length >= 2
         ? leastAward(
-            { id: "swift-victory", icon: "🚀", title: "Swift Victory", blurb: "Won a round in the fewest total moves." },
-            fastestCandidates,
+            { id: "swift-victory", icon: "🚀", title: "Swift Victory", blurb: "Closed out a round in the fewest moves." },
+            swiftCandidates,
             (n) => count(n, "move"),
           )
-        : fastestCandidates.length === 1
+        : swiftCandidates.length === 1
           ? {
               id: "swift-victory",
               icon: "🚀",
               title: "Swift Victory",
-              blurb: "Closed out a round cleanly.",
-              seats: [fastestCandidates[0].seat],
-              value: count(fastestCandidates[0].score, "move"),
+              blurb: "Closed out a round in six moves or fewer.",
+              seats: [swiftCandidates[0].seat],
+              value: count(swiftCandidates[0].score, "move"),
             }
           : null,
-      mostAward(
-        { id: "first-strike", icon: "✖️", title: "First Strike", blurb: "Won the most rounds playing X." },
-        perSeat((st) => st.xWins),
-        (n) => count(n, "X win"),
-      ),
-      mostAward(
-        { id: "against-the-odds", icon: "⭕", title: "Against the Odds", blurb: "Won the most rounds playing O." },
-        perSeat((st) => st.oWins),
-        (n) => count(n, "O win"),
-      ),
-      mostAward(
-        { id: "most-marks", icon: "✋", title: "Active Hand", blurb: "Placed the most marks on the board." },
-        perSeat((st) => st.moves),
-        (n) => count(n, "mark"),
-      ),
-      cleanSweepSeats.length === 1
-        ? {
-            id: "sharp-eye",
-            icon: "🧠",
-            title: "Sharp Eye",
-            blurb: "Won without ever missing a winning move.",
-            seats: cleanSweepSeats,
-          }
-        : null,
+      mostAtLeast({ id: "center-stage", icon: "🎯", title: "Center Stage", blurb: "Claimed the middle square most often." }, (st) => st.centerPlays, 2, (n) => count(n, "time")),
+      mostAtLeast({ id: "corner-strategist", icon: "📐", title: "Corner Strategist", blurb: "Controlled the most corner squares." }, (st) => st.cornerPlays, 3, (n) => count(n, "corner")),
+      mostAtLeast({ id: "edge-runner", icon: "🧭", title: "Edge Runner", blurb: "Played the most side squares." }, (st) => st.edgePlays, 3, (n) => count(n, "edge")),
+      mostAtLeast({ id: "diagonal-ace", icon: "⚡", title: "Diagonal Ace", blurb: "Won multiple rounds on a diagonal." }, (st) => st.diagonalWins, 2, (n) => count(n, "diagonal win")),
+      mostAtLeast({ id: "row-ruler", icon: "➖", title: "Row Ruler", blurb: "Completed multiple horizontal lines." }, (st) => st.rowWins, 2, (n) => count(n, "row win")),
+      mostAtLeast({ id: "column-commander", icon: "🏛️", title: "Column Commander", blurb: "Completed multiple vertical lines." }, (st) => st.colWins, 2, (n) => count(n, "column win")),
     ];
 
     const awards = rawAwards.filter((a): a is GameAward => a !== null);

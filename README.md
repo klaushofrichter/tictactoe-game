@@ -14,7 +14,7 @@ A classic **Tic-Tac-Toe** game built for [Game Table](https://games.skylar.techn
   - **Smart** *(default)* — always takes winning moves and blocks threats, with varied mid-game play.
   - **Unbeatable** — optimal full minimax search (never loses).
 - **Match settings:** Configurable rounds (`1–9`, swapping X and O each round), starting seat (`South seat`, `North seat`, or `Random`), optional per-turn clock, and three board themes (*Walnut & Brass*, *Emerald Felt*, *Midnight Slate*) in board settings.
-- **Game Table integration:** Pure deterministic rules, exact replay verification, mid-game player exchange (`onSeatChanged`), Game Viewer descriptions (`describe`), 14 end-of-game awards, and in-phone player rules (`how-to-play.md`).
+- **Game Table integration:** Pure deterministic rules, exact replay verification, mid-game player exchange (`onSeatChanged`), Game Viewer descriptions (`describe`), end-of-game awards, and in-phone player rules (`how-to-play.md`).
 
 ## Screenshots
 
